@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">WFO Tracker</string>
-    <string name="widget_description">Glanceable live punch status, daily progress, and one-tap action</string>
+    <string name="widget_description">Monthly office quota progress, live timer, and one-tap punch action</string>
     <string name="widget_status_in_office">In office</string>
     <string name="widget_status_offline">Offline</string>
     <string name="widget_status_idle">Not punched in</string>
@@ -9,4 +9,11 @@
     <string name="widget_action_punch_out">Punch out</string>
     <string name="widget_target_time">Target (%1$sh): %2$s</string>
     <string name="widget_daily_target">Daily target: %1$s hours</string>
+    <string name="widget_days_progress">%1$d of %2$d</string>
+    <string name="widget_office_days_label">office days this month</string>
+    <string name="widget_goal_met">Goal met</string>
+    <string name="widget_target_departure">Target departure %1$s</string>
+    <string name="widget_progress_content_description">%1$d of %2$d office days this month</string>
+    <string name="widget_preview_progress">8 of 12</string>
+    <string name="widget_preview_progress_desc">8 of 12 office days this month</string>
 </resources>

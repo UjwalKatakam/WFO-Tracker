@@ -14,6 +14,13 @@ enum class GreetingTimeOfDay {
     EVENING
 }
 
+enum class HeaderScene {
+    MORNING,
+    AFTERNOON,
+    EVENING,
+    NIGHT
+}
+
 object DashboardCalculations {
 
     fun timeOfDay(hourOfDay: Int): GreetingTimeOfDay {
@@ -21,6 +28,18 @@ object DashboardCalculations {
             in 5..11 -> GreetingTimeOfDay.MORNING
             in 12..16 -> GreetingTimeOfDay.AFTERNOON
             else -> GreetingTimeOfDay.EVENING
+        }
+    }
+
+    fun selectHeaderScene(isDark: Boolean, hourOfDay: Int): HeaderScene {
+        return if (isDark) {
+            HeaderScene.NIGHT
+        } else {
+            when (timeOfDay(hourOfDay)) {
+                GreetingTimeOfDay.MORNING -> HeaderScene.MORNING
+                GreetingTimeOfDay.AFTERNOON -> HeaderScene.AFTERNOON
+                GreetingTimeOfDay.EVENING -> HeaderScene.EVENING
+            }
         }
     }
 

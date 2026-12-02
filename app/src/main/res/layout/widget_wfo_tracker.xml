@@ -1,104 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:background="@drawable/widget_bg_light"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
-    <!-- Header Row -->
     <LinearLayout
+        android:id="@+id/widget_body"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/app_name"
-            android:textColor="@color/app_muted"
-            android:textSize="12sp" />
-
-        <!-- Status Label -->
-        <TextView
-            android:id="@+id/widget_status_pill"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_status_offline"
-            android:textColor="@color/app_muted"
-            android:textSize="12sp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp" />
-    </LinearLayout>
-
-    <!-- Main Content Row -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="horizontal"
+        android:layout_height="match_parent"
         android:gravity="center_vertical"
-        android:layout_marginTop="8dp">
+        android:orientation="horizontal">
 
-        <!-- Left Column: Chronometer / Static Status -->
+        <!-- Left column: monthly progress, label or live chronometer, segmented bar -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginEnd="12dp"
             android:orientation="vertical">
 
-            <!-- Active Chronometer -->
-            <Chronometer
-                android:id="@+id/widget_chronometer"
+            <TextView
+                android:id="@+id/widget_days_count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
-                android:textColor="@color/app_ink"
-                android:textSize="22sp"
-                android:visibility="gone" />
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/widget_preview_progress"
+                android:textColor="#0B1F17"
+                android:textSize="22sp" />
 
-            <!-- Static / Inactive Time Display -->
             <TextView
-                android:id="@+id/widget_static_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/widget_status_idle"
-                android:textColor="@color/app_ink"
-                android:textSize="18sp" />
-
-            <!-- Subtitle target info -->
-            <TextView
-                android:id="@+id/widget_sub_info"
+                android:id="@+id/widget_status_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="@string/widget_tap_to_punch_in"
-                android:textColor="@color/app_muted"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/widget_office_days_label"
+                android:textColor="#5B7266"
                 android:textSize="12sp" />
+
+            <Chronometer
+                android:id="@+id/widget_chronometer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:textColor="#0B1F17"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/widget_target_departure"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="#5B7266"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_progress_bar"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="8dp"
+                android:contentDescription="@string/widget_preview_progress_desc"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_preview_bar" />
         </LinearLayout>
 
-        <!-- Right Column: Quick Action Button -->
+        <!-- Right column: primary gradient pill action button -->
         <Button
             android:id="@+id/widget_action_btn"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
-            android:background="@drawable/widget_button_bg"
+            android:minWidth="96dp"
+            android:background="@drawable/widget_button_bg_light"
             android:fontFamily="sans-serif-medium"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
             android:stateListAnimator="@null"
             android:text="@string/widget_action_punch_in"
             android:textAllCaps="false"
-            android:textColor="@color/app_on_action"
-            android:textSize="14sp"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp" />
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
     </LinearLayout>
 
-</LinearLayout>
+</FrameLayout>

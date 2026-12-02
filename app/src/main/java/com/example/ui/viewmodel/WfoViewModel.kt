@@ -269,6 +269,14 @@ class WfoViewModel @JvmOverloads constructor(
     fun setThemeMode(mode: com.example.data.preferences.ThemeMode) {
         viewModelScope.launch {
             repository.setThemeMode(mode)
+            refreshWidgets()
+        }
+    }
+
+    private fun refreshWidgets() {
+        try {
+            com.example.widget.WfoAppWidgetProvider.updateAllWidgets(getApplication())
+        } catch (_: Exception) {
         }
     }
 
@@ -432,6 +440,7 @@ class WfoViewModel @JvmOverloads constructor(
                 notes = notes
             )
             repository.insertLog(log)
+            refreshWidgets()
             _uiState.update { it.copy(snackbarMessage = "Attendance log saved for $date") }
         }
     }
@@ -439,6 +448,7 @@ class WfoViewModel @JvmOverloads constructor(
     fun deleteLog(date: String) {
         viewModelScope.launch {
             repository.deleteLog(date)
+            refreshWidgets()
             _uiState.update { it.copy(snackbarMessage = "Log deleted for $date") }
         }
     }
@@ -454,6 +464,7 @@ class WfoViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val result = repository.insertLeaveRange(from, to, type, title)
             result.onSuccess { stats ->
+                refreshWidgets()
                 _uiState.update {
                     it.copy(snackbarMessage = formatLeaveRangeMessage(stats))
                 }
@@ -469,6 +480,7 @@ class WfoViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val result = repository.insertLeavesBatch(holidays)
             result.onSuccess { inserted ->
+                refreshWidgets()
                 onInserted?.invoke(inserted)
             }
         }
@@ -477,6 +489,7 @@ class WfoViewModel @JvmOverloads constructor(
     fun deleteLeavesBatch(ids: List<String>) {
         viewModelScope.launch {
             repository.deleteLeavesByIds(ids)
+            refreshWidgets()
         }
     }
 
@@ -503,6 +516,7 @@ class WfoViewModel @JvmOverloads constructor(
     fun deleteLeave(id: String) {
         viewModelScope.launch {
             repository.deleteLeave(id)
+            refreshWidgets()
             _uiState.update { it.copy(snackbarMessage = "Leave exclusion removed") }
         }
     }
@@ -532,6 +546,8 @@ class WfoViewModel @JvmOverloads constructor(
                 prev.lon != lon ||
                 prev.radiusKm != radiusKm ||
                 prev.passiveGeofenceArrivalEnabled != passiveGeofenceArrivalEnabled
+            val widgetPolicyChanged = prev.minHours != minHours ||
+                prev.targetDaysPerWeek != targetDaysPerWeek
 
             val savedSecurely = repository.updateSettings(
                 minHours = minHours,
@@ -550,6 +566,10 @@ class WfoViewModel @JvmOverloads constructor(
                 departureReminderHours = departureReminderHours,
                 autoMuteHolidays = autoMuteHolidays
             )
+
+            if (widgetPolicyChanged) {
+                refreshWidgets()
+            }
 
             if (geofenceParamsChanged) {
                 try {
@@ -601,6 +621,7 @@ class WfoViewModel @JvmOverloads constructor(
     fun clearAllData() {
         viewModelScope.launch {
             repository.clearAllData()
+            refreshWidgets()
             _uiState.update { it.copy(snackbarMessage = "All logs and data cleared") }
         }
     }
@@ -628,6 +649,9 @@ class WfoViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingCloud = true) }
             val result = repository.pullFromGist()
+            if (result.isSuccess) {
+                refreshWidgets()
+            }
             _uiState.update {
                 it.copy(
                     isSyncingCloud = false,
@@ -650,6 +674,9 @@ class WfoViewModel @JvmOverloads constructor(
     fun importJsonString(jsonContent: String) {
         viewModelScope.launch {
             val result = repository.importBackupJson(jsonContent)
+            if (result.isSuccess) {
+                refreshWidgets()
+            }
             _uiState.update {
                 it.copy(
                     snackbarMessage = result.fold(

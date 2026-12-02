@@ -8,7 +8,7 @@ WFO Tracker is a personal Android app for tracking in-office attendance days aga
 - **Quota and calendar**: Monthly quota of valid days based on minimum hours per day, month view and 12-month matrix, weekly streak tracking, milestone badges, and leave or holiday types (`holiday`, `sick`, `vacation`, and `WFH`).
 - **Holidays**: Manual weekday range entry, `.ics` calendar file or pasted-date import with candidate preview, and undo for deletes and batch imports.
 - **Reports and data**: History search and status/date filters, CSV share, single-month PDF report export, JSON file import/export, and GitHub Gist backup and restore.
-- **Appearance and automation**: Light, Dark, and System appearance modes (Light default), periodic office geofence arrival prompt, a home-screen widget showing status and elapsed time, and target/departure notifications.
+- **Appearance and automation**: Light, Dark, and System appearance modes (Light default), periodic office geofence arrival prompt, a theme-aware home-screen widget with time-of-day scene header, monthly quota progress bar, live elapsed timer, and one-tap punch in/out, and target/departure notifications.
 
 ## Design
 
@@ -35,7 +35,7 @@ app/src/main/java/com/example/
 │   ├── theme/      # Colors, IBM Plex Sans typography, shapes, Material 3 theme
 │   └── viewmodel/  # WfoViewModel and WfoUiState
 ├── util/           # Date helpers, Keystore AES-GCM encryption, ICS parser, PDF report, GPS
-├── widget/         # WfoAppWidgetProvider for home screen punch status
+├── widget/         # WfoAppWidgetProvider for home-screen quota progress and punch status
 └── work/           # Periodic GitHub Gist sync worker
 ```
 
