@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -41,6 +42,7 @@ class WfoViewModel @JvmOverloads constructor(
     val uiState: StateFlow<WfoUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var lastPromptedStaleStartMillis: Long? = null
 
     init {
         val now = Calendar.getInstance()
@@ -64,23 +66,112 @@ class WfoViewModel @JvmOverloads constructor(
             ) { settings, logs, leaves ->
                 Triple(settings, logs, leaves)
             }.collectLatest { (settings, logs, leaves) ->
-                val isPunched = settings.activePunchStartMillis != null
+                val activeStart = settings.activePunchStartMillis
+                val isPunched = activeStart != null
+                val isStale = repository.isStaleSession(activeStart)
+                val shouldPromptStale = isStale && lastPromptedStaleStartMillis != activeStart
+                if (shouldPromptStale) {
+                    lastPromptedStaleStartMillis = activeStart
+                } else if (!isStale) {
+                    lastPromptedStaleStartMillis = null
+                }
+
                 _uiState.update { current ->
                     current.copy(
                         settings = settings,
                         logs = logs,
                         leaves = leaves,
                         isPunchedIn = isPunched,
-                        activeStartMillis = settings.activePunchStartMillis,
+                        activeStartMillis = activeStart,
+                        staleSessionStartMillis = when {
+                            !isStale -> null
+                            shouldPromptStale -> activeStart
+                            else -> current.staleSessionStartMillis
+                        },
                         undoAvailable = settings.lastDeletedUndoJson != null && settings.persistentUndoSummary != null,
                         undoMessage = settings.persistentUndoSummary
                     )
                 }
 
                 if (isPunched) {
-                    startTimerTicker(settings.activePunchStartMillis!!, settings.minHours)
+                    startTimerTicker(activeStart!!, settings.minHours)
                 } else {
                     stopTimerTicker()
+                }
+            }
+        }
+    }
+
+    fun checkStaleSession() {
+        val activeStart = _uiState.value.settings.activePunchStartMillis
+        if (repository.isStaleSession(activeStart)) {
+            lastPromptedStaleStartMillis = activeStart
+            _uiState.update { it.copy(staleSessionStartMillis = activeStart) }
+        } else if (_uiState.value.staleSessionStartMillis != null) {
+            lastPromptedStaleStartMillis = null
+            _uiState.update { it.copy(staleSessionStartMillis = null) }
+        }
+    }
+
+    fun dismissStaleSessionSheet() {
+        _uiState.update { it.copy(staleSessionStartMillis = null) }
+    }
+
+    fun resolveStaleSession(context: Context, endMillis: Long) {
+        viewModelScope.launch {
+            HapticHelper.performClick(context)
+            val log = repository.punchOutAt(endMillis)
+            if (log != null) {
+                try {
+                    PunchTimerService.stop(context)
+                    com.example.widget.WfoAppWidgetProvider.updateAllWidgets(context)
+                } catch (_: Exception) {
+                }
+                lastPromptedStaleStartMillis = null
+                _uiState.update {
+                    it.copy(
+                        staleSessionStartMillis = null,
+                        undoAvailable = true,
+                        undoMessage = "Session logged (${log.formattedDuration} ending at ${log.formattedOutTime}). Mistake?",
+                        snackbarMessage = "Punch-out saved, ${log.formattedDuration} logged"
+                    )
+                }
+            }
+        }
+    }
+
+    fun discardStaleSession(context: Context) {
+        viewModelScope.launch {
+            HapticHelper.performClick(context)
+            repository.clearActiveSessionOnly()
+            try {
+                PunchTimerService.stop(context)
+                com.example.widget.WfoAppWidgetProvider.updateAllWidgets(context)
+            } catch (_: Exception) {
+            }
+            lastPromptedStaleStartMillis = null
+            _uiState.update {
+                it.copy(
+                    staleSessionStartMillis = null,
+                    snackbarMessage = "Session discarded"
+                )
+            }
+        }
+    }
+
+    fun updateActivePunchStart(context: Context, newStartMillis: Long) {
+        viewModelScope.launch {
+            val updated = repository.updateActivePunchStart(newStartMillis)
+            if (updated) {
+                HapticHelper.performClick(context)
+                val settings = repository.settingsFlow.first()
+                try {
+                    PunchTimerService.start(context, newStartMillis, settings.minHours)
+                    com.example.widget.WfoAppWidgetProvider.updateAllWidgets(context)
+                } catch (_: Exception) {
+                }
+                _uiState.update {
+                    it.copy(snackbarMessage = "Start time updated")
                 }
             }
         }
@@ -343,7 +434,13 @@ class WfoViewModel @JvmOverloads constructor(
         bypassGeofence: Boolean = false
     ) {
         viewModelScope.launch {
-            val settings = _uiState.value.settings
+            val settings = repository.settingsFlow.first()
+
+            if (repository.isStaleSession(settings.activePunchStartMillis)) {
+                lastPromptedStaleStartMillis = settings.activePunchStartMillis
+                _uiState.update { it.copy(staleSessionStartMillis = settings.activePunchStartMillis) }
+                return@launch
+            }
 
             // Optional GPS Geofence Check
             if (settings.gpsVerificationEnabled && !bypassGeofence) {
@@ -386,6 +483,12 @@ class WfoViewModel @JvmOverloads constructor(
 
     fun requestPunchOut(context: Context, addTransitMinutes: Int = 0) {
         viewModelScope.launch {
+            val freshSettings = repository.settingsFlow.first()
+            if (repository.isStaleSession(freshSettings.activePunchStartMillis)) {
+                lastPromptedStaleStartMillis = freshSettings.activePunchStartMillis
+                _uiState.update { it.copy(staleSessionStartMillis = freshSettings.activePunchStartMillis) }
+                return@launch
+            }
             HapticHelper.performClick(context)
             val log = repository.punchOut(addTransitMinutes)
             PunchTimerService.stop(context)
@@ -559,7 +662,8 @@ class WfoViewModel @JvmOverloads constructor(
                 prev.radiusKm != radiusKm ||
                 prev.passiveGeofenceArrivalEnabled != passiveGeofenceArrivalEnabled
             val widgetPolicyChanged = prev.minHours != minHours ||
-                prev.targetDaysPerWeek != targetDaysPerWeek
+                prev.targetDaysPerWeek != targetDaysPerWeek ||
+                prev.gpsVerificationEnabled != gpsVerificationEnabled
 
             val savedSecurely = repository.updateSettings(
                 minHours = minHours,

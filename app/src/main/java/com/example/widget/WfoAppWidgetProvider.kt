@@ -99,6 +99,7 @@ class WfoAppWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_CODE_PUNCH_OUT = 201
         private const val REQUEST_CODE_PUNCH_IN = 202
         private const val REQUEST_CODE_BOUNDARY_ALARM = 203
+        private const val REQUEST_CODE_FIX_PUNCH_OUT = 204
 
         fun updateAllWidgets(
             context: Context,
@@ -142,6 +143,7 @@ class WfoAppWidgetProvider : AppWidgetProvider() {
 
                     val activeStart = settings.activePunchStartMillis
                     val isPunchedIn = activeStart != null && activeStart > 0L
+                    val isStaleSession = repository.isStaleSession(activeStart)
 
                     val systemDark = (appContext.resources.configuration.uiMode and
                         Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -169,6 +171,8 @@ class WfoAppWidgetProvider : AppWidgetProvider() {
                         requiredDays = requiredDays,
                         goalMet = goalMet,
                         isPunchedIn = isPunchedIn,
+                        isStaleSession = isStaleSession,
+                        gpsVerificationEnabled = settings.gpsVerificationEnabled,
                         activeStartMillis = activeStart,
                         minHours = settings.minHours
                     )
@@ -351,7 +355,19 @@ class WfoAppWidgetProvider : AppWidgetProvider() {
             )
             views.setTextColor(R.id.widget_action_btn, model.onActionColor)
 
-            if (model.isPunchedIn) {
+            if (model.isPunchedIn && model.isStaleSession) {
+                views.setTextViewText(R.id.widget_action_btn, context.getString(R.string.widget_action_fix_punch_out))
+                val fixIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val fixPendingIntent = PendingIntent.getActivity(
+                    context,
+                    REQUEST_CODE_FIX_PUNCH_OUT,
+                    fixIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.widget_action_btn, fixPendingIntent)
+            } else if (model.isPunchedIn) {
                 views.setTextViewText(R.id.widget_action_btn, context.getString(R.string.widget_action_punch_out))
                 val punchOutIntent = Intent(context, PunchActionReceiver::class.java).apply {
                     action = PunchActionReceiver.ACTION_WIDGET_PUNCH_OUT
@@ -365,15 +381,28 @@ class WfoAppWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_action_btn, punchOutPendingIntent)
             } else {
                 views.setTextViewText(R.id.widget_action_btn, context.getString(R.string.widget_action_punch_in))
-                val punchInIntent = Intent(context, PunchActionReceiver::class.java).apply {
-                    action = PunchActionReceiver.ACTION_WIDGET_PUNCH_IN
+                val punchInPendingIntent = if (model.gpsVerificationEnabled) {
+                    val punchInActivityIntent = Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra("request_punch_in", true)
+                    }
+                    PendingIntent.getActivity(
+                        context,
+                        REQUEST_CODE_PUNCH_IN,
+                        punchInActivityIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                } else {
+                    val punchInIntent = Intent(context, PunchActionReceiver::class.java).apply {
+                        action = PunchActionReceiver.ACTION_WIDGET_PUNCH_IN
+                    }
+                    PendingIntent.getBroadcast(
+                        context,
+                        REQUEST_CODE_PUNCH_IN,
+                        punchInIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
                 }
-                val punchInPendingIntent = PendingIntent.getBroadcast(
-                    context,
-                    REQUEST_CODE_PUNCH_IN,
-                    punchInIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
                 views.setOnClickPendingIntent(R.id.widget_action_btn, punchInPendingIntent)
             }
         }
@@ -498,6 +527,8 @@ class WfoAppWidgetProvider : AppWidgetProvider() {
         val requiredDays: Int,
         val goalMet: Boolean,
         val isPunchedIn: Boolean,
+        val isStaleSession: Boolean,
+        val gpsVerificationEnabled: Boolean,
         val activeStartMillis: Long?,
         val minHours: Double
     ) {

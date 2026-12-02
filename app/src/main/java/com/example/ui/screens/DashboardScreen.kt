@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +61,7 @@ import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.data.local.CheckInLog
 import com.example.data.local.LeaveHoliday
+import com.example.data.repository.WfoRepository
 import com.example.ui.components.ArrivedEarlierBottomSheet
 import com.example.ui.components.DashboardArrivalHistogram
 import com.example.ui.components.DashboardCalculations
@@ -69,6 +71,7 @@ import com.example.ui.components.DashboardPunchControl
 import com.example.ui.components.DashboardThisWeek
 import com.example.ui.components.DashboardWeeklyHoursTrend
 import com.example.ui.components.DateActionDialog
+import com.example.ui.components.EditActiveStartBottomSheet
 import com.example.ui.components.GreetingTimeOfDay
 import com.example.ui.components.LeavesManagementDialog
 import com.example.ui.components.ManualLogDialog
@@ -87,8 +90,11 @@ import com.example.ui.theme.SurfaceGroupShape
 import com.example.ui.viewmodel.WfoUiState
 import com.example.ui.viewmodel.WfoViewModel
 import com.example.util.DateUtils
+import androidx.compose.ui.text.font.FontWeight
 import java.text.DateFormatSymbols
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,6 +107,7 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     var showArrivedEarlierSheet by remember { mutableStateOf(false) }
+    var showEditActiveStartSheet by remember { mutableStateOf(false) }
     var showLeavesDialog by remember { mutableStateOf(false) }
 
     // Dialog state for day actions or manual logging
@@ -392,6 +399,21 @@ fun DashboardScreen(
         )
     }
 
+    // Edit Active Session Start Time Bottom Sheet
+    val activeStartForEdit = uiState.activeStartMillis
+    if (showEditActiveStartSheet && activeStartForEdit != null) {
+        EditActiveStartBottomSheet(
+            currentStartMillis = activeStartForEdit,
+            onSaveStartMillis = { newStartMillis ->
+                showEditActiveStartSheet = false
+                viewModel.updateActivePunchStart(context, newStartMillis)
+            },
+            onDismissRequest = {
+                showEditActiveStartSheet = false
+            }
+        )
+    }
+
     // Geofence Warning Bottom Sheet
     val geofenceMessage = uiState.geofenceAlertMessage
     if (geofenceMessage != null) {
@@ -585,6 +607,53 @@ fun DashboardScreen(
                     uiState.dashboardNavMonth + 1
                 )
 
+                val todayDateKey = DateUtils.todayDateStr()
+                val activeStartMillis = uiState.activeStartMillis
+                val isActiveSessionStale = WfoRepository.isStaleSession(activeStartMillis)
+                val isPunchedInToday = uiState.isPunchedIn &&
+                    activeStartMillis != null &&
+                    !isActiveSessionStale &&
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(activeStartMillis)) == todayDateKey
+
+                val isCurrentCalendarMonth = uiState.dashboardNavYear == nowCal.get(Calendar.YEAR) &&
+                    uiState.dashboardNavMonth == nowCal.get(Calendar.MONTH)
+
+                val remainingWorkdays = remember(
+                    uiState.dashboardNavYear,
+                    uiState.dashboardNavMonth,
+                    uiState.logs,
+                    uiState.leaves,
+                    uiState.settings.minHours,
+                    isPunchedInToday,
+                    todayDateKey
+                ) {
+                    DashboardCalculations.countRemainingWorkdays(
+                        navYear = uiState.dashboardNavYear,
+                        navMonth = uiState.dashboardNavMonth,
+                        logs = uiState.logs,
+                        leaves = uiState.leaves,
+                        minHours = uiState.settings.minHours,
+                        isPunchedInToday = isPunchedInToday
+                    )
+                }
+
+                val quotaOutlook = remember(
+                    isCurrentCalendarMonth,
+                    uiState.requiredDaysThisMonth,
+                    uiState.validDaysThisMonth,
+                    remainingWorkdays
+                ) {
+                    if (isCurrentCalendarMonth) {
+                        DashboardCalculations.computeQuotaOutlook(
+                            requiredDays = uiState.requiredDaysThisMonth,
+                            validDays = uiState.validDaysThisMonth,
+                            remainingWorkdays = remainingWorkdays
+                        )
+                    } else {
+                        null
+                    }
+                }
+
                 val paceMessage = remember(
                     monthName,
                     uiState.validDaysThisMonth,
@@ -593,7 +662,10 @@ fun DashboardScreen(
                     uiState.dashboardNavYear,
                     uiState.dashboardNavMonth,
                     uiState.logs,
-                    uiState.settings.minHours
+                    uiState.leaves,
+                    uiState.settings.minHours,
+                    isPunchedInToday,
+                    todayDateKey
                 ) {
                     DashboardCalculations.computeHeroMessage(
                         monthName = monthName,
@@ -603,12 +675,11 @@ fun DashboardScreen(
                         navYear = uiState.dashboardNavYear,
                         navMonth = uiState.dashboardNavMonth,
                         logs = uiState.logs,
-                        minHours = uiState.settings.minHours
+                        minHours = uiState.settings.minHours,
+                        leaves = uiState.leaves,
+                        isPunchedInToday = isPunchedInToday
                     )
                 }
-
-                val isCurrentCalendarMonth = uiState.dashboardNavYear == nowCal.get(Calendar.YEAR) &&
-                    uiState.dashboardNavMonth == nowCal.get(Calendar.MONTH)
 
                 DashboardHeroQuota(
                     monthName = monthName,
@@ -618,6 +689,7 @@ fun DashboardScreen(
                     validDaysThisMonth = uiState.validDaysThisMonth,
                     requiredDaysThisMonth = uiState.requiredDaysThisMonth,
                     paceMessage = paceMessage,
+                    quotaOutlook = quotaOutlook,
                     weeklyStreak = uiState.weeklyStreak,
                     onStreakClick = { viewModel.openStreakBreakdown(true) },
                     onMonthCelebrated = { celebratedKey -> viewModel.markMonthCelebrated(celebratedKey) },
@@ -660,6 +732,85 @@ fun DashboardScreen(
                     onPunchOutClick = { viewModel.requestPunchOut(context) },
                     onArrivedEarlierClick = { showArrivedEarlierSheet = true }
                 )
+
+                // 2b. TODAY ROW (Active session start or today's logged entry)
+                val todayLog = remember(uiState.logs, todayDateKey) {
+                    uiState.logs.find { it.date == todayDateKey }
+                }
+                if (uiState.isPunchedIn && activeStartMillis != null && !isActiveSessionStale) {
+                    val startedLabel = remember(activeStartMillis) {
+                        SimpleDateFormat("h:mm a", Locale.US)
+                            .format(Date(activeStartMillis))
+                            .lowercase(Locale.US)
+                    }
+                    WfoListRow(
+                        title = "Started $startedLabel",
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = AppTheme.colors.presentDeep,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
+                        trailingContent = {
+                            Text(
+                                text = "Edit",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = AppTheme.colors.presentDeep,
+                                fontWeight = FontWeight.Medium
+                            )
+                        },
+                        onClick = { showEditActiveStartSheet = true },
+                        showDivider = false,
+                        horizontalPadding = 0.dp,
+                        modifier = Modifier.testTag("dashboard_today_active_row")
+                    )
+                } else if (!uiState.isPunchedIn && todayLog != null) {
+                    val todaySummary = remember(todayLog) {
+                        val in12 = try {
+                            val d = SimpleDateFormat("HH:mm", Locale.US).parse(todayLog.inTime)
+                            if (d != null) SimpleDateFormat("h:mm a", Locale.US).format(d).lowercase(Locale.US) else todayLog.inTime
+                        } catch (_: Exception) {
+                            todayLog.inTime
+                        }
+                        val out12 = try {
+                            val d = SimpleDateFormat("HH:mm", Locale.US).parse(todayLog.outTime)
+                            if (d != null) SimpleDateFormat("h:mm a", Locale.US).format(d).lowercase(Locale.US) else todayLog.outTime
+                        } catch (_: Exception) {
+                            todayLog.outTime
+                        }
+                        "Today, $in12 to $out12, ${todayLog.formattedDuration}"
+                    }
+                    WfoListRow(
+                        title = todaySummary,
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = AppTheme.colors.presentDeep,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        },
+                        trailingContent = {
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = AppTheme.colors.muted
+                            )
+                        },
+                        onClick = {
+                            manualDialogInitialTab = ManualLogTab.ATTENDANCE
+                            manualDialogInitialDate = todayLog.date
+                            manualDialogInitialLog = todayLog
+                            manualDialogInitialLeave = null
+                            showManualDialog = true
+                        },
+                        showDivider = false,
+                        horizontalPadding = 0.dp,
+                        modifier = Modifier.testTag("dashboard_today_log_row")
+                    )
+                }
 
                 HorizontalDivider(color = AppTheme.colors.rule, thickness = 1.dp)
 

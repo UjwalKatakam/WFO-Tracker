@@ -36,6 +36,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.checkStaleSession()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -44,10 +49,16 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.getBooleanExtra("show_arrival_prompt", false) == true) {
+            intent.removeExtra("show_arrival_prompt")
             viewModel.openArrivalPrompt()
         }
         if (intent?.getBooleanExtra("show_departure_prompt", false) == true) {
+            intent.removeExtra("show_departure_prompt")
             viewModel.openDeparturePrompt()
+        }
+        if (intent?.getBooleanExtra("request_punch_in", false) == true) {
+            intent.removeExtra("request_punch_in")
+            viewModel.requestPunchIn(applicationContext)
         }
     }
 }

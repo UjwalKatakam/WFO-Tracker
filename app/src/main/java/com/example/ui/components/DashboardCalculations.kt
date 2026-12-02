@@ -1,11 +1,24 @@
 package com.example.ui.components
 
 import com.example.data.local.CheckInLog
+import com.example.data.local.LeaveHoliday
 import java.util.Calendar
+import java.util.Locale
 
 data class DashboardHeroMessage(
     val text: String,
     val isPaceWarning: Boolean
+)
+
+enum class OutlookTone {
+    MUTED,
+    SHORT,
+    DANGER
+}
+
+data class QuotaOutlook(
+    val text: String,
+    val tone: OutlookTone
 )
 
 enum class GreetingTimeOfDay {
@@ -62,6 +75,99 @@ object DashboardCalculations {
         }
     }
 
+    fun computeQuotaOutlook(
+        requiredDays: Int,
+        validDays: Int,
+        remainingWorkdays: Int
+    ): QuotaOutlook? {
+        val need = maxOf(0, requiredDays - validDays)
+        if (need == 0) return null
+        val workdays = maxOf(0, remainingWorkdays)
+        return when {
+            need < workdays -> {
+                val needWord = if (need == 1) "office day" else "office days"
+                val workWord = if (workdays == 1) "working day" else "working days"
+                QuotaOutlook(
+                    text = "$need more $needWord needed, $workdays $workWord left",
+                    tone = OutlookTone.MUTED
+                )
+            }
+            need == workdays -> {
+                QuotaOutlook(
+                    text = "Every remaining working day counts",
+                    tone = OutlookTone.SHORT
+                )
+            }
+            else -> {
+                val deficit = need - workdays
+                QuotaOutlook(
+                    text = "Short by $deficit even if you go every remaining day",
+                    tone = OutlookTone.DANGER
+                )
+            }
+        }
+    }
+
+    fun countRemainingWorkdays(
+        navYear: Int,
+        navMonth: Int,
+        logs: List<CheckInLog>,
+        leaves: List<LeaveHoliday>,
+        minHours: Double,
+        isPunchedInToday: Boolean = false,
+        nowCalendar: Calendar = Calendar.getInstance()
+    ): Int {
+        val todayYear = nowCalendar.get(Calendar.YEAR)
+        val todayMonth = nowCalendar.get(Calendar.MONTH)
+        val todayDom = nowCalendar.get(Calendar.DAY_OF_MONTH)
+        val navYm = navYear * 12 + navMonth
+        val todayYm = todayYear * 12 + todayMonth
+        if (navYm < todayYm) return 0
+
+        val todayStr = String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            todayYear,
+            todayMonth + 1,
+            todayDom
+        )
+        val leaveDates = leaves.map { it.date }.toSet()
+        val todayLoggedValid = logs.any { it.date == todayStr && it.isValidWFODay(minHours) }
+
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, navYear)
+            set(Calendar.MONTH, navMonth)
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val startDay = if (navYm > todayYm) 1 else todayDom
+        if (startDay > maxDay) return 0
+
+        var count = 0
+        for (day in startDay..maxDay) {
+            cal.set(Calendar.DAY_OF_MONTH, day)
+            val dow = cal.get(Calendar.DAY_OF_WEEK)
+            if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) continue
+
+            val dateStr = String.format(
+                Locale.US,
+                "%04d-%02d-%02d",
+                navYear,
+                navMonth + 1,
+                day
+            )
+            if (dateStr in leaveDates) continue
+            if (navYm == todayYm && day == todayDom && todayLoggedValid && !isPunchedInToday) continue
+
+            count++
+        }
+        return count
+    }
+
     fun computeHeroMessage(
         monthName: String,
         validDays: Int,
@@ -71,6 +177,8 @@ object DashboardCalculations {
         navMonth: Int,
         logs: List<CheckInLog>,
         minHours: Double,
+        leaves: List<LeaveHoliday> = emptyList(),
+        isPunchedInToday: Boolean = false,
         nowCalendar: Calendar = Calendar.getInstance()
     ): DashboardHeroMessage {
         if (requiredDays <= 0 || validDays >= requiredDays) {
@@ -82,37 +190,65 @@ object DashboardCalculations {
 
         val remainingDays = requiredDays - validDays
         val remPhrase = if (remainingDays == 1) "1 day" else "$remainingDays days"
-
         val todayYear = nowCalendar.get(Calendar.YEAR)
         val todayMonth = nowCalendar.get(Calendar.MONTH)
-        val todayDom = nowCalendar.get(Calendar.DAY_OF_MONTH)
-        val todayStr = String.format(
-            java.util.Locale.US,
-            "%04d-%02d-%02d",
-            todayYear,
-            todayMonth + 1,
-            todayDom
-        )
-        val todayLoggedValid = logs.any { it.date == todayStr && it.isValidWFODay(minHours) }
+        val isCurrentMonth = navYear == todayYear && navMonth == todayMonth
 
-        val remainingWeekdays = countRemainingWeekdays(
+        val remainingWorkdays = countRemainingWorkdays(
             navYear = navYear,
             navMonth = navMonth,
-            todayYear = todayYear,
-            todayMonth = todayMonth,
-            todayDom = todayDom,
-            excludeToday = todayLoggedValid
+            logs = logs,
+            leaves = leaves,
+            minHours = minHours,
+            isPunchedInToday = isPunchedInToday,
+            nowCalendar = nowCalendar
         )
 
-        if (remainingDays > remainingWeekdays) {
-            val workingDayWord = if (remainingWeekdays == 1) "working day" else "working days"
+        if (isCurrentMonth) {
+            if (remainingDays > remainingWorkdays) {
+                return DashboardHeroMessage(
+                    text = "Quota out of reach for $monthName.",
+                    isPaceWarning = false
+                )
+            }
+            if (remainingDays == remainingWorkdays) {
+                return DashboardHeroMessage(
+                    text = "Tight finish for $monthName.",
+                    isPaceWarning = false
+                )
+            }
+            val remainingWeeks = if (remainingWorkdays > 0) (remainingWorkdays + 4) / 5 else 0
+            val policyCapacity = remainingWeeks * maxOf(1, targetDaysPerWeek)
+            val underPaceButPossible = remainingWeeks == 0 || remainingDays > policyCapacity
+            if (underPaceButPossible) {
+                return DashboardHeroMessage(
+                    text = "Behind pace for $monthName.",
+                    isPaceWarning = true
+                )
+            }
+            val pct = (validDays * 100) / requiredDays
+            val text = when {
+                validDays == 0 -> "Fresh month. About $targetDaysPerWeek a week gets you there."
+                pct < 25 -> "Good start for $monthName."
+                pct < 50 -> "Building up for $monthName."
+                pct < 75 -> "Halfway there."
+                else -> "Almost there."
+            }
             return DashboardHeroMessage(
-                text = "$remainingWeekdays $workingDayWord left this month.",
+                text = text,
                 isPaceWarning = false
             )
         }
 
-        val remainingWeeks = if (remainingWeekdays > 0) (remainingWeekdays + 4) / 5 else 0
+        if (remainingDays > remainingWorkdays) {
+            val workingDayWord = if (remainingWorkdays == 1) "working day" else "working days"
+            return DashboardHeroMessage(
+                text = "$remainingWorkdays $workingDayWord left this month.",
+                isPaceWarning = false
+            )
+        }
+
+        val remainingWeeks = if (remainingWorkdays > 0) (remainingWorkdays + 4) / 5 else 0
         val policyCapacity = remainingWeeks * maxOf(1, targetDaysPerWeek)
         val underPaceButPossible = remainingWeeks == 0 || remainingDays > policyCapacity
 
@@ -141,45 +277,5 @@ object DashboardCalculations {
             text = text,
             isPaceWarning = false
         )
-    }
-
-    private fun countRemainingWeekdays(
-        navYear: Int,
-        navMonth: Int,
-        todayYear: Int,
-        todayMonth: Int,
-        todayDom: Int,
-        excludeToday: Boolean
-    ): Int {
-        val navYm = navYear * 12 + navMonth
-        val todayYm = todayYear * 12 + todayMonth
-        if (navYm < todayYm) return 0
-
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, navYear)
-            set(Calendar.MONTH, navMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val startDay = when {
-            navYm > todayYm -> 1
-            excludeToday -> todayDom + 1
-            else -> todayDom
-        }
-        if (startDay > maxDay) return 0
-
-        var count = 0
-        for (day in startDay..maxDay) {
-            cal.set(Calendar.DAY_OF_MONTH, day)
-            val dow = cal.get(Calendar.DAY_OF_WEEK)
-            if (dow != Calendar.SATURDAY && dow != Calendar.SUNDAY) {
-                count++
-            }
-        }
-        return count
     }
 }

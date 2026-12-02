@@ -51,7 +51,8 @@ data class WfoUiState(
     val showArrivalPrompt: Boolean = false,
     val showDeparturePrompt: Boolean = false,
     val showBatteryOptNudge: Boolean = false,
-    val showStreakBreakdownDialog: Boolean = false
+    val showStreakBreakdownDialog: Boolean = false,
+    val staleSessionStartMillis: Long? = null
 ) {
     val currentMonthLogs: List<CheckInLog>
         get() = logs.filter {

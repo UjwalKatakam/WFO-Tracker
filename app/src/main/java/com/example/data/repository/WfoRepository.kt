@@ -223,9 +223,24 @@ class WfoRepository(
     }
 
     // Punch In / Out Lifecycle
+    fun isStaleSession(
+        activePunchStartMillis: Long?,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean = Companion.isStaleSession(activePunchStartMillis, nowMillis)
+
     suspend fun punchIn(startTimeMillis: Long, initialNote: String? = null) {
         preferences.setActivePunchStart(startTimeMillis)
         preferences.setPersistentUndoSummary(null)
+    }
+
+    suspend fun updateActivePunchStart(newStartMillis: Long): Boolean {
+        val currentSettings = preferences.settingsFlow.first()
+        if (currentSettings.activePunchStartMillis == null) return false
+        val nowMillis = System.currentTimeMillis()
+        if (newStartMillis > nowMillis) return false
+        if (!isSameCalendarDay(newStartMillis, nowMillis)) return false
+        preferences.setActivePunchStart(newStartMillis)
+        return true
     }
 
     suspend fun clearActiveSessionOnly() {
@@ -233,18 +248,49 @@ class WfoRepository(
     }
 
     suspend fun punchOut(addTransitMins: Int = 0): CheckInLog? {
+        val now = System.currentTimeMillis() + (addTransitMins * 60 * 1000L)
+        val note = if (addTransitMins > 0) "+${addTransitMins}m transit added" else null
+        return punchOutInternal(
+            endMillis = now,
+            notes = note,
+            validateExplicitEnd = false
+        )
+    }
+
+    suspend fun punchOutAt(
+        endMillis: Long,
+        notes: String? = "Punch-out set manually"
+    ): CheckInLog? {
+        return punchOutInternal(
+            endMillis = endMillis,
+            notes = notes,
+            validateExplicitEnd = true
+        )
+    }
+
+    private suspend fun punchOutInternal(
+        endMillis: Long,
+        notes: String?,
+        validateExplicitEnd: Boolean
+    ): CheckInLog? {
         val currentSettings = preferences.settingsFlow.first()
         val startMillis = currentSettings.activePunchStartMillis ?: return null
-        val now = System.currentTimeMillis() + (addTransitMins * 60 * 1000L)
 
-        val durationMillis = maxOf(0L, now - startMillis)
+        if (validateExplicitEnd) {
+            val nowMillis = System.currentTimeMillis()
+            if (endMillis <= startMillis) return null
+            if (endMillis > nowMillis) return null
+            if (!isSameCalendarDay(startMillis, endMillis)) return null
+        }
+
+        val durationMillis = maxOf(0L, endMillis - startMillis)
         val durationMins = (durationMillis / (1000 * 60)).toInt()
 
         val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
         val inTime = timeFormat.format(Date(startMillis))
-        val outTime = timeFormat.format(Date(now))
+        val outTime = timeFormat.format(Date(endMillis))
         val dateStr = dateFormat.format(Date(startMillis))
 
         val log = CheckInLog(
@@ -252,7 +298,7 @@ class WfoRepository(
             inTime = inTime,
             outTime = outTime,
             durationMinutes = durationMins,
-            notes = if (addTransitMins > 0) "+${addTransitMins}m transit added" else null
+            notes = notes
         )
 
         withContext(Dispatchers.IO) {
@@ -682,5 +728,34 @@ class WfoRepository(
             .groupBy { it.date to it.type }
             .values
             .map { group -> group.maxBy { it.title.length } }
+    }
+
+    companion object {
+        private const val STALE_SESSION_MAX_ELAPSED_MS = 16L * 60L * 60L * 1000L
+
+        fun isSameCalendarDay(firstMillis: Long, secondMillis: Long): Boolean {
+            val c1 = Calendar.getInstance().apply { timeInMillis = firstMillis }
+            val c2 = Calendar.getInstance().apply { timeInMillis = secondMillis }
+            return c1.get(Calendar.YEAR) == c2.get(Calendar.YEAR) &&
+                c1.get(Calendar.DAY_OF_YEAR) == c2.get(Calendar.DAY_OF_YEAR)
+        }
+
+        fun isStaleSession(
+            activePunchStartMillis: Long?,
+            nowMillis: Long = System.currentTimeMillis()
+        ): Boolean {
+            val startMillis = activePunchStartMillis ?: return false
+            if (startMillis <= 0L) return false
+            if (nowMillis - startMillis > STALE_SESSION_MAX_ELAPSED_MS) return true
+            val startCal = Calendar.getInstance().apply { timeInMillis = startMillis }
+            val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+            val startYear = startCal.get(Calendar.YEAR)
+            val nowYear = nowCal.get(Calendar.YEAR)
+            if (startYear < nowYear) return true
+            if (startYear == nowYear && startCal.get(Calendar.DAY_OF_YEAR) < nowCal.get(Calendar.DAY_OF_YEAR)) {
+                return true
+            }
+            return false
+        }
     }
 }

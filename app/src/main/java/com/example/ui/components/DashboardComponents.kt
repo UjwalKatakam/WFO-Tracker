@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -198,6 +199,7 @@ fun DashboardHeroQuota(
     validDaysThisMonth: Int,
     requiredDaysThisMonth: Int,
     paceMessage: DashboardHeroMessage,
+    quotaOutlook: QuotaOutlook? = null,
     weeklyStreak: Int,
     onStreakClick: () -> Unit,
     onMonthCelebrated: (String) -> Unit,
@@ -361,6 +363,7 @@ fun DashboardHeroQuota(
                             HeroInfoColumn(
                                 monthName = monthName,
                                 paceMessage = paceMessage,
+                                quotaOutlook = quotaOutlook,
                                 weeklyStreak = weeklyStreak,
                                 onStreakClick = onStreakClick,
                                 centered = requiredDaysThisMonth <= 0,
@@ -387,6 +390,7 @@ fun DashboardHeroQuota(
                             HeroInfoColumn(
                                 monthName = monthName,
                                 paceMessage = paceMessage,
+                                quotaOutlook = quotaOutlook,
                                 weeklyStreak = weeklyStreak,
                                 onStreakClick = onStreakClick,
                                 centered = true,
@@ -640,6 +644,7 @@ private fun HeroProgressRing(
 private fun HeroInfoColumn(
     monthName: String,
     paceMessage: DashboardHeroMessage,
+    quotaOutlook: QuotaOutlook?,
     weeklyStreak: Int,
     onStreakClick: () -> Unit,
     centered: Boolean,
@@ -670,13 +675,33 @@ private fun HeroInfoColumn(
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
         )
 
-        Text(
-            text = paceMessage.text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (paceMessage.isPaceWarning) AppTheme.colors.short else AppTheme.colors.muted,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
+        Column(
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = paceMessage.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (paceMessage.isPaceWarning) AppTheme.colors.short else AppTheme.colors.muted,
+                textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+
+            if (quotaOutlook != null) {
+                Text(
+                    text = quotaOutlook.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = when (quotaOutlook.tone) {
+                        OutlookTone.MUTED -> AppTheme.colors.muted
+                        OutlookTone.SHORT -> AppTheme.colors.short
+                        OutlookTone.DANGER -> AppTheme.colors.danger
+                    },
+                    fontWeight = if (quotaOutlook.tone == OutlookTone.MUTED) FontWeight.Normal else FontWeight.Medium,
+                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                    modifier = Modifier.testTag("dashboard_quota_outlook")
+                )
+            }
+        }
 
         Surface(
             onClick = onStreakClick,

@@ -75,10 +75,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.example.ui.components.DashboardCalculations
 import com.example.ui.components.GreetingTimeOfDay
+import com.example.ui.components.StaleSessionBottomSheet
 import com.example.ui.theme.AppTheme
 import com.example.ui.theme.NightSceneInk
 import com.example.ui.viewmodel.WfoViewModel
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 enum class NavigationDestination(val label: String, val icon: ImageVector, val testTag: String) {
     DASHBOARD("Dashboard", Icons.Default.Dashboard, "nav_dashboard"),
@@ -165,6 +169,39 @@ fun MainAppScaffold(
             )
             viewModel.clearSnackbar()
         }
+    }
+
+    // Ensure Dashboard is visible when a geofence warning needs attention (e.g., widget punch-in)
+    LaunchedEffect(uiState.geofenceAlertMessage) {
+        if (uiState.geofenceAlertMessage != null) {
+            selectedDestinationIndex = NavigationDestination.DASHBOARD.ordinal
+        }
+    }
+
+    // Stale Session Recovery Bottom Sheet
+    val staleStartMillis = uiState.staleSessionStartMillis
+    if (staleStartMillis != null) {
+        val staleDateKey = remember(staleStartMillis) {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(staleStartMillis))
+        }
+        val hasExistingLogForDate = remember(uiState.logs, staleDateKey) {
+            uiState.logs.any { it.date == staleDateKey }
+        }
+        StaleSessionBottomSheet(
+            startMillis = staleStartMillis,
+            minHours = uiState.settings.minHours,
+            departureReminderHours = uiState.settings.departureReminderHours,
+            hasExistingLogForDate = hasExistingLogForDate,
+            onSavePunchOut = { endMillis ->
+                viewModel.resolveStaleSession(context, endMillis)
+            },
+            onDiscardSession = {
+                viewModel.discardStaleSession(context)
+            },
+            onDismissRequest = {
+                viewModel.dismissStaleSessionSheet()
+            }
+        )
     }
 
     val isEveningLightScene = !isDarkTheme && greetingTimeOfDay == GreetingTimeOfDay.EVENING
