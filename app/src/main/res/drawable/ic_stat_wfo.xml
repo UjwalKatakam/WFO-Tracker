@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Calendar outline -->
+    <path
+        android:pathData="M 6,5 H 18 A 2.5,2.5 0 0 1 20.5,7.5 V 18.5 A 2.5,2.5 0 0 1 18,21 H 6 A 2.5,2.5 0 0 1 3.5,18.5 V 7.5 A 2.5,2.5 0 0 1 6,5 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8" />
+
+    <!-- Header separator line -->
+    <path
+        android:pathData="M 3.5,9.5 H 20.5"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6" />
+
+    <!-- Left binder ring -->
+    <path
+        android:pathData="M 8.25,2.5 A 1,1 0 0 1 9.25,3.5 V 5.5 A 1,1 0 0 1 8.25,6.5 A 1,1 0 0 1 7.25,5.5 V 3.5 A 1,1 0 0 1 8.25,2.5 Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Right binder ring -->
+    <path
+        android:pathData="M 15.75,2.5 A 1,1 0 0 1 16.75,3.5 V 5.5 A 1,1 0 0 1 15.75,6.5 A 1,1 0 0 1 14.75,5.5 V 3.5 A 1,1 0 0 1 15.75,2.5 Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Checkmark -->
+    <path
+        android:pathData="M 8.2,15.1 L 10.8,17.7 L 16.0,12.5"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+</vector>

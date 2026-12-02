@@ -4,44 +4,47 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!--
-        Segmented clock ring. Center (54,54), radius 25, stroke 6, round caps.
-        Round caps add 3 units past each arc end, so the arc sweep is 16 degrees
-        and the gap between arc ends is 20 degrees (8.7 units), leaving a
-        visible gap of about 2.7 units between caps.
-        Segment i is centred at -90 + 36*i degrees; arc = centre -8 to centre +8.
-        x = 54 + 25*cos(a), y = 54 + 25*sin(a). Outer extent 28 units (inside the 33-unit safe radius).
-    -->
+    <!-- Calendar body: x 29..79, y 32..80, corner radius 8 (max corner radius from center = 32.76 <= 33) -->
+    <path
+        android:pathData="M 37,32 H 71 A 8,8 0 0 1 79,40 V 72 A 8,8 0 0 1 71,80 H 37 A 8,8 0 0 1 29,72 V 40 A 8,8 0 0 1 37,32 Z"
+        android:fillColor="#FFFFFF" />
 
-    <!-- 1-8: filled -->
-    <path android:pathData="M 50.521,29.243 A 25,25 0 0 1 57.479,29.243"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 65.737,31.926 A 25,25 0 0 1 71.366,36.016"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 76.470,43.041 A 25,25 0 0 1 78.620,49.659"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 78.620,58.341 A 25,25 0 0 1 76.470,64.959"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 71.366,71.984 A 25,25 0 0 1 65.737,76.074"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 57.479,78.757 A 25,25 0 0 1 50.521,78.757"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 42.263,76.074 A 25,25 0 0 1 36.634,71.984"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 31.530,64.959 A 25,25 0 0 1 29.380,58.341"
-        android:strokeColor="#4ADE80" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <!-- Header band: y 32..45, top corner radius 8, straight bottom edge -->
+    <path
+        android:pathData="M 37,32 H 71 A 8,8 0 0 1 79,40 V 45 H 29 V 40 A 8,8 0 0 1 37,32 Z"
+        android:fillColor="#166534" />
 
-    <!-- 9-10: empty -->
-    <path android:pathData="M 29.380,49.659 A 25,25 0 0 1 31.530,43.041"
-        android:strokeColor="#2E5744" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 36.634,36.016 A 25,25 0 0 1 42.263,31.926"
-        android:strokeColor="#2E5744" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000" />
+    <!-- Left binder ring: 4.5 wide x 11 tall, centered at x=42, y 26..37 (max radius with stroke = 31.16 <= 33) -->
+    <path
+        android:pathData="M 42,26 A 2.25,2.25 0 0 1 44.25,28.25 V 34.75 A 2.25,2.25 0 0 1 42,37 A 2.25,2.25 0 0 1 39.75,34.75 V 28.25 A 2.25,2.25 0 0 1 42,26 Z"
+        android:fillColor="#F0FDF4"
+        android:strokeColor="#166534"
+        android:strokeWidth="1" />
 
-    <!-- Hands and pivot (unchanged) -->
-    <path android:pathData="M 54,54 L 40,43"
-        android:strokeColor="#ECEDEF" android:strokeWidth="2.5" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 54,54 L 68,43"
-        android:strokeColor="#ECEDEF" android:strokeWidth="2.5" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M 54,51.5 A 2.5,2.5 0 1 0 54,56.5 A 2.5,2.5 0 1 0 54,51.5"
-        android:fillColor="#ECEDEF" />
+    <!-- Right binder ring: 4.5 wide x 11 tall, centered at x=66, y 26..37 (max radius with stroke = 31.16 <= 33) -->
+    <path
+        android:pathData="M 66,26 A 2.25,2.25 0 0 1 68.25,28.25 V 34.75 A 2.25,2.25 0 0 1 66,37 A 2.25,2.25 0 0 1 63.75,34.75 V 28.25 A 2.25,2.25 0 0 1 66,26 Z"
+        android:fillColor="#F0FDF4"
+        android:strokeColor="#166534"
+        android:strokeWidth="1" />
+
+    <!-- Checkmark -->
+    <path
+        android:pathData="M 43,59 L 50.5,66.5 L 65,52"
+        android:fillColor="#00000000"
+        android:strokeColor="#15803D"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Progress bar track: x 38..70, y 71..74.5 -->
+    <path
+        android:pathData="M 39.75,71 H 68.25 A 1.75,1.75 0 0 1 68.25,74.5 H 39.75 A 1.75,1.75 0 0 1 39.75,71 Z"
+        android:fillColor="#BBF7D0" />
+
+    <!-- Progress bar fill: x 38..56, y 71..74.5 -->
+    <path
+        android:pathData="M 39.75,71 H 54.25 A 1.75,1.75 0 0 1 54.25,74.5 H 39.75 A 1.75,1.75 0 0 1 39.75,71 Z"
+        android:fillColor="#15803D" />
+
 </vector>
