@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -73,6 +74,7 @@ import com.example.ui.components.LeavesManagementDialog
 import com.example.ui.components.ManualLogDialog
 import com.example.ui.components.ManualLogTab
 import com.example.ui.components.WeeklyStreakBreakdownDialog
+import com.example.ui.components.WfoBottomSheet
 import com.example.ui.components.WfoChip
 import com.example.ui.components.WfoListRow
 import com.example.ui.components.WfoPrimaryButton
@@ -388,6 +390,83 @@ fun DashboardScreen(
                 showArrivedEarlierSheet = false
             }
         )
+    }
+
+    // Geofence Warning Bottom Sheet
+    val geofenceMessage = uiState.geofenceAlertMessage
+    if (geofenceMessage != null) {
+        WfoBottomSheet(
+            onDismissRequest = { viewModel.clearGeofenceAlert() },
+            title = "You're away from the office"
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = AppTheme.colors.short,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(24.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = geofenceMessage,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = AppTheme.colors.ink
+                        )
+                        Text(
+                            text = "You can still punch in if you are working from the office.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AppTheme.colors.muted
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WfoPrimaryButton(
+                        text = "Punch in anyway",
+                        onClick = {
+                            val pendingStart = uiState.pendingGeofenceStartMillis
+                            val pendingNote = uiState.pendingGeofenceInitialNote
+                            viewModel.clearGeofenceAlert()
+                            viewModel.requestPunchIn(
+                                context = context,
+                                startMillis = pendingStart ?: System.currentTimeMillis(),
+                                initialNote = pendingNote,
+                                bypassGeofence = true
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("geofence_punch_anyway_button")
+                    )
+
+                    WfoTextButton(
+                        text = "Cancel",
+                        onClick = { viewModel.clearGeofenceAlert() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("geofence_cancel_button")
+                    )
+                }
+            }
+        }
     }
 
     // Pull-to-refresh container

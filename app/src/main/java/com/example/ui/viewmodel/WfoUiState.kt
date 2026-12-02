@@ -46,6 +46,8 @@ data class WfoUiState(
     val undoMessage: String? = null,
     val snackbarMessage: String? = null,
     val geofenceAlertMessage: String? = null,
+    val pendingGeofenceStartMillis: Long? = null,
+    val pendingGeofenceInitialNote: String? = null,
     val showArrivalPrompt: Boolean = false,
     val showDeparturePrompt: Boolean = false,
     val showBatteryOptNudge: Boolean = false,

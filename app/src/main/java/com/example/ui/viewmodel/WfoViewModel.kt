@@ -227,7 +227,13 @@ class WfoViewModel @JvmOverloads constructor(
     }
 
     fun clearGeofenceAlert() {
-        _uiState.update { it.copy(geofenceAlertMessage = null) }
+        _uiState.update {
+            it.copy(
+                geofenceAlertMessage = null,
+                pendingGeofenceStartMillis = null,
+                pendingGeofenceInitialNote = null
+            )
+        }
     }
 
     fun dismissGeofenceAlert() = clearGeofenceAlert()
@@ -350,7 +356,11 @@ class WfoViewModel @JvmOverloads constructor(
                 if (geofenceStatus != null && !geofenceStatus.isWithinRadius) {
                     HapticHelper.performWarning(context)
                     _uiState.update {
-                        it.copy(geofenceAlertMessage = geofenceStatus.message)
+                        it.copy(
+                            geofenceAlertMessage = geofenceStatus.message,
+                            pendingGeofenceStartMillis = startMillis,
+                            pendingGeofenceInitialNote = initialNote
+                        )
                     }
                     return@launch
                 }
@@ -366,7 +376,9 @@ class WfoViewModel @JvmOverloads constructor(
             _uiState.update {
                 it.copy(
                     snackbarMessage = if (!initialNote.isNullOrBlank()) "Punched in with note" else "Punched in",
-                    geofenceAlertMessage = null
+                    geofenceAlertMessage = null,
+                    pendingGeofenceStartMillis = null,
+                    pendingGeofenceInitialNote = null
                 )
             }
         }
